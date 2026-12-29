@@ -1,19 +1,29 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Puppy History</title>
+    <link rel="stylesheet" href="{% static 'counter/style.css' %}">
 </head>
-<body>
-    <h1>🐾 Sighting History</h1>
+<body class="history-page">
+    <main class="counter-card history-card">
+        <h1>🐾 Sighting History</h1>
 
-    <ul>
-        {% for sighting in sightings %}
-            <li>{{ sighting.spotted_at }}</li>
-        {% empty %}
-            <li>No puppies spotted yet.</li>
-        {% endfor %}
-    </ul>
+        <ul class="sighting-list">
+            {% for sighting in sightings %}
+                <li class="sighting-item">
+                    <span>🐶</span>
+                    <time>{{ sighting.spotted_at }}</time>
+                </li>
+            {% empty %}
+                <li>No puppies spotted yet.</li>
+            {% endfor %}
+        </ul>
 
-    <a href="{% url 'index' %}">Back to counter</a>
+        <a class="back-link" href="{% url 'index' %}">
+            ← Back to counter
+        </a>
+    </main>
 </body>
 </html>
