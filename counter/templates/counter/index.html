@@ -6,9 +6,9 @@
 <body>
     <h1>🐶 Puppy Counter</h1>
 
-    <p>Puppies spotted: {{ counter.count }}</p>
+    <p>Puppies spotted: {{ count }}</p>
 
-    {% if counter.count >= 1 %}
+    {% if count >= 1 %}
         <p>🏅 First Puppy unlocked!</p>
     {% endif %}
 
@@ -16,5 +16,7 @@
         {% csrf_token %}
         <button type="submit">+1 🐾</button>
     </form>
+
+    <a href="{% url 'history' %}">View history</a>
 </body>
 </html>

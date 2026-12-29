@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Puppy History</title>
+</head>
+<body>
+    <h1>🐾 Sighting History</h1>
+
+    <ul>
+        {% for sighting in sightings %}
+            <li>{{ sighting.spotted_at }}</li>
+        {% empty %}
+            <li>No puppies spotted yet.</li>
+        {% endfor %}
+    </ul>
+
+    <a href="{% url 'index' %}">Back to counter</a>
+</body>
+</html>
