@@ -5,6 +5,7 @@
 <head>
     <title>Puppy Counter</title>
     <link rel="stylesheet" href="{% static 'counter/style.css' %}">
+    <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
 </head>
 <body>
    <body>
@@ -58,7 +59,12 @@
         });
     });
     </script>
-
+    
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/service-worker.js");
+        }
+    </script>
 </body>
 </body>
 </html>

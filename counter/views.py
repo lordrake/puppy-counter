@@ -16,3 +16,10 @@ def history(request):
     sightings = PuppySighting.objects.order_by("-spotted_at")
 
     return render(request, "counter/history.html", {"sightings": sightings})
+
+def service_worker(request):
+    return render(
+        request,
+        "counter/service-worker.js",
+        content_type="application/javascript",
+    )

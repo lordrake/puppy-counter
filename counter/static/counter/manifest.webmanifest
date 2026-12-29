@@ -1,0 +1,9 @@
+{
+    "name": "Puppy Counter",
+    "short_name": "Puppies",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#fff3e0",
+    "theme_color": "#e86b45",
+    "icons": []
+}
