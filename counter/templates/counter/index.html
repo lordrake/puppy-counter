@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Puppy Counter</title>
+</head>
+<body>
+    <h1>🐶 Puppy Counter</h1>
+
+    <p>Puppies spotted: {{ counter.count }}</p>
+
+    {% if counter.count >= 1 %}
+        <p>🏅 First Puppy unlocked!</p>
+    {% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+        <button type="submit">+1 🐾</button>
+    </form>
+</body>
+</html>
