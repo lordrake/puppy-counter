@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class PuppySighting(models.Model):
@@ -10,4 +11,13 @@ class PuppySighting(models.Model):
         related_name="sightings",
         null=True,
     )
-    spotted_at = models.DateTimeField(auto_now_add=True)
+    client_id = models.UUIDField(null=True, editable=False)
+    spotted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "client_id"],
+                name="unique_sighting_client_id_per_owner",
+            ),
+        ]

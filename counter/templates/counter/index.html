@@ -1,4 +1,4 @@
-{% load static %}
+{% load l10n static %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -9,7 +9,9 @@
     <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
 </head>
 <body class="counter-page">
-    <main class="counter-card puppy-card">
+    <main class="counter-card puppy-card" data-sighting-counter
+          data-account-id="{{ user.pk|unlocalize }}" data-sync-url="{% url 'sync-sighting' %}"
+          data-home-url="{% url 'index' %}">
         <h1>🐶 Puppy Counter</h1>
         <p class="account-name">Signed in as <strong>{{ user.get_username }}</strong></p>
 
@@ -26,6 +28,8 @@
             {% csrf_token %}
             <button type="submit">I saw a puppy! 🐾</button>
         </form>
+        <p id="sync-status" role="status" hidden></p>
+        <button class="sign-out" id="sync-now" type="button" hidden>Sync now</button>
 
         <audio id="bark" preload="auto">
             <source src="{% static 'counter/bark.mp3' %}" type="audio/mpeg">
@@ -45,43 +49,17 @@
         <p>
             <a href="{% url 'history' %}">View my history</a>
         </p>
-        <form method="post" action="{% url 'logout' %}">
+        <form method="post" action="{% url 'logout' %}" id="logout-form">
             {% csrf_token %}
             <button class="sign-out" type="submit">Sign out</button>
         </form>
     </main>
 
-    <script>
-        const form = document.getElementById("puppy-form");
-        const bark = document.getElementById("bark");
-        let submitting = false;
-
-        form.addEventListener("submit", function(event) {
-        event.preventDefault();
-
-        if (submitting) return;
-        submitting = true;
-
-        bark.currentTime = 0.0;
-
-        bark.play().then(function() {
-            setTimeout(function() {
-                bark.pause();
-                bark.currentTime = 0.0;
-                form.submit();
-            }, 1050);
-        }).catch(function() {
-            form.submit();
-        });
-    });
-    </script>
-    
+    <script src="{% static 'counter/sightings.js' %}" defer></script>
     <script>
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("{% url 'service-worker' %}");
         }
     </script>
-
-    
 </body>
 </html>

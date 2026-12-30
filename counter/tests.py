@@ -1,7 +1,96 @@
+from datetime import datetime
+
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
+from django.urls import reverse
 
 from .models import PuppySighting
+
+
+class SightingSyncTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="offline-spotter")
+        self.url = reverse("sync-sighting")
+        self.payload = {
+            "account_id": self.user.pk,
+            "client_id": "344704a5-297d-4c48-bdac-016ac46d717e",
+            "spotted_at": "2026-01-19T14:05:00+11:00",
+        }
+        self.client.force_login(self.user)
+
+    def test_retry_acknowledges_original_row_and_time(self):
+        first = self.client.post(self.url, self.payload, content_type="application/json")
+        retry = self.client.post(self.url, self.payload, content_type="application/json")
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(retry.status_code, 200)
+        self.assertTrue(first.json()["created"])
+        self.assertFalse(retry.json()["created"])
+        self.assertEqual(first.json()["id"], retry.json()["id"])
+        self.assertEqual(retry.json()["client_id"], self.payload["client_id"])
+        sighting = self.user.sightings.get()
+        self.assertEqual(sighting.spotted_at, datetime.fromisoformat(self.payload["spotted_at"]))
+        counter = self.client.get("/")
+        self.assertEqual(counter.context["count"], 1)
+        self.assertContains(counter, "First Puppy unlocked!")
+        self.client.post(self.url, self.payload, content_type="application/json")
+        self.assertNotContains(self.client.get("/"), "First Puppy unlocked!")
+
+        changed = {**self.payload, "spotted_at": "2026-01-19T14:06:00+11:00"}
+        self.assertEqual(
+            self.client.post(self.url, changed, content_type="application/json").status_code,
+            409,
+        )
+        self.assertEqual(self.user.sightings.get().spotted_at, sighting.spotted_at)
+
+    def test_database_enforces_uniqueness_per_account(self):
+        client_id = self.payload["client_id"]
+        self.user.sightings.create(client_id=client_id)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.user.sightings.create(client_id=client_id)
+
+        other = get_user_model().objects.create_user(username="other-spotter")
+        other.sightings.create(client_id=client_id)
+        self.assertEqual(PuppySighting.objects.filter(client_id=client_id).count(), 2)
+
+    def test_another_account_cannot_submit_queued_sighting(self):
+        other = get_user_model().objects.create_user(username="other-spotter")
+        self.client.force_login(other)
+        response = self.client.post(self.url, self.payload, content_type="application/json")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"], "account_mismatch")
+        self.assertFalse(PuppySighting.objects.exists())
+
+    def test_signed_out_and_invalid_requests_do_not_record_sightings(self):
+        invalid = {**self.payload, "spotted_at": "2026-01-19T14:05:00"}
+        self.assertEqual(
+            self.client.post(self.url, invalid, content_type="application/json").status_code,
+            400,
+        )
+        self.client.logout()
+        self.assertEqual(
+            self.client.post(self.url, self.payload, content_type="application/json").status_code,
+            401,
+        )
+        self.assertFalse(PuppySighting.objects.exists())
+
+    def test_session_authenticated_sync_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        self.assertEqual(
+            client.post(self.url, self.payload, content_type="application/json").status_code,
+            403,
+        )
+
+        client.get("/")
+        response = client.post(
+            self.url,
+            self.payload,
+            content_type="application/json",
+            headers={"X-CSRFToken": client.cookies["csrftoken"].value},
+        )
+        self.assertEqual(response.status_code, 201)
 
 
 class PersonalSightingsTests(TestCase):

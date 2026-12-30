@@ -1,10 +1,17 @@
+import json
+from datetime import UTC
+from uuid import UUID
+
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.dateparse import parse_datetime
+from django.utils.timezone import is_naive
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 
 MILESTONES = {
@@ -58,6 +65,64 @@ def index(request):
         "earned_badges": earned_badges,
         "unlocked_badge": unlocked_badge,
     })
+
+
+@never_cache
+@require_POST
+def sync_sighting(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "sign_in_required"}, status=401)
+
+    if request.content_type != "application/json":
+        return JsonResponse({"error": "expected_json"}, status=415)
+
+    try:
+        payload = json.loads(request.body)
+    except ValueError:
+        return JsonResponse({"error": "invalid_json"}, status=400)
+
+    if (
+        not isinstance(payload, dict)
+        or type(payload.get("account_id")) is not int
+        or not isinstance(payload.get("client_id"), str)
+        or not isinstance(payload.get("spotted_at"), str)
+    ):
+        return JsonResponse({"error": "invalid_sighting"}, status=400)
+
+    if payload["account_id"] != request.user.pk:
+        return JsonResponse({"error": "account_mismatch"}, status=403)
+
+    try:
+        client_id = UUID(payload["client_id"])
+        spotted_at = parse_datetime(payload["spotted_at"])
+        if spotted_at is None or is_naive(spotted_at):
+            raise ValueError("A timestamp with a time zone is required.")
+        spotted_at = spotted_at.astimezone(UTC)
+    except (ValueError, OverflowError):
+        return JsonResponse({"error": "invalid_sighting"}, status=400)
+
+    sightings = request.user.sightings
+    try:
+        # Write first so SQLite holds the write lock while determining the milestone.
+        with transaction.atomic():
+            sighting = sightings.create(client_id=client_id, spotted_at=spotted_at)
+            count = sightings.count()
+    except IntegrityError:
+        sighting = sightings.filter(client_id=client_id).first()
+        if sighting is None:
+            raise
+        created = False
+    else:
+        created = True
+        if count in MILESTONES:
+            request.session["unlocked_badge_threshold"] = count
+    if sighting.spotted_at != spotted_at:
+        return JsonResponse({"error": "client_id_conflict"}, status=409)
+
+    return JsonResponse(
+        {"id": sighting.pk, "client_id": sighting.client_id, "created": created},
+        status=201 if created else 200,
+    )
 
 
 @never_cache
