@@ -1,0 +1,27 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if creating_account %}Create account{% else %}Sign in{% endif %} · Puppy Counter</title>
+    <link rel="stylesheet" href="{% static 'counter/style.css' %}">
+    <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
+</head>
+<body class="account-page">
+    <main class="counter-card account-card">
+        <h1>🐶 Puppy Counter</h1>
+        <h2>{% if creating_account %}Create your account{% else %}Sign in{% endif %}</h2>
+        <form method="post" class="account-form">
+            {% csrf_token %}
+            {{ form.as_div }}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button type="submit">{% if creating_account %}Create account{% else %}Sign in{% endif %}</button>
+        </form>
+        {% if creating_account %}
+            <p>Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+        {% else %}
+            <p>New to Puppy Counter? <a href="{% url 'signup' %}">Create an account</a></p>
+        {% endif %}
+    </main>
+</body>
+</html>

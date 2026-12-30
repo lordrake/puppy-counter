@@ -1,9 +1,20 @@
+from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
     path("", views.index, name="index"),
     path("history/", views.history, name="history"),
+    path("signup/", views.signup, name="signup"),
+    path(
+        "login/",
+        LoginView.as_view(
+            template_name="counter/account.html", redirect_authenticated_user=True
+        ),
+        name="login",
+    ),
+    path("logout/", LogoutView.as_view(), name="logout"),
     path("service-worker.js", views.service_worker, name="service-worker"),
     path("offline/", views.offline, name="offline"),
 ]

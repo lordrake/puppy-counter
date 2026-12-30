@@ -10,22 +10,33 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY before running Puppy Counter.")
+    SECRET_KEY = "django-insecure-puppy-counter-local-development-only"
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-lcqe$issq($!=(@_e61ndvlw!$uiv5$_lhbt(@$ar=7s-x8lqm'
+PRODUCTION_HOST = "danilocolella.pythonanywhere.com"
+ALLOWED_HOSTS = ["localhost", "127.0.0.1"] if DEBUG else [PRODUCTION_HOST]
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# PythonAnywhere terminates HTTPS and handles the HTTP redirect.
+CSRF_TRUSTED_ORIGINS = [] if DEBUG else [f"https://{PRODUCTION_HOST}"]
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
 
-ALLOWED_HOSTS = ['danilocolella.pythonanywhere.com', 'localhost', '127.0.0.1']
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "index"
+LOGOUT_REDIRECT_URL = "login"
 
 
 # Application definition

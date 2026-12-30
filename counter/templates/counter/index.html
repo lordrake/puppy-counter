@@ -3,14 +3,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Puppy Counter</title>
     <link rel="stylesheet" href="{% static 'counter/style.css' %}">
     <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
 </head>
 <body>
-   <body>
     <main class="counter-card">
         <h1>🐶 Puppy Counter</h1>
+        <p class="account-name">Signed in as <strong>{{ user.get_username }}</strong></p>
 
         <p>Puppies spotted</p>
         <p class="count">{{ count }}</p>
@@ -30,8 +31,12 @@
 
 
         <p>
-            <a href="{% url 'history' %}">View history</a>
+            <a href="{% url 'history' %}">View my history</a>
         </p>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="sign-out" type="submit">Sign out</button>
+        </form>
     </main>
 
     <script>
@@ -46,7 +51,6 @@
         submitting = true;
 
         bark.currentTime = 0.0;
-        console.log("Hi", bark.currentTime);
 
         bark.play().then(function() {
             setTimeout(function() {
@@ -62,11 +66,10 @@
     
     <script>
         if ("serviceWorker" in navigator) {
-            navigator.serviceWorker.register("/service-worker.js");
+            navigator.serviceWorker.register("{% url 'service-worker' %}");
         }
     </script>
 
     
-</body>
 </body>
 </html>

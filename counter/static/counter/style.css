@@ -79,3 +79,83 @@ a {
 .back-link:hover {
     text-decoration: underline;
 }
+
+.account-page {
+    box-sizing: border-box;
+    padding: 1rem;
+}
+
+.account-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 430px;
+    padding: clamp(1.25rem, 5vw, 2rem);
+}
+
+.account-form {
+    text-align: left;
+}
+
+.account-form > div {
+    margin-bottom: 1rem;
+}
+
+.account-form label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+}
+
+.account-form input {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid #a08879;
+    border-radius: 8px;
+    padding: 0.65rem;
+    font: inherit;
+}
+
+.account-form .helptext,
+.account-form .errorlist {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+}
+
+.account-form .helptext ul,
+.account-form .errorlist {
+    padding-left: 1.25rem;
+}
+
+.account-form .errorlist {
+    color: #a4261e;
+}
+
+.account-form button {
+    width: 100%;
+    background: #9c442b;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+}
+
+.account-form button:hover {
+    background: #78321f;
+}
+
+.account-name {
+    max-width: 18rem;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.sign-out {
+    background: transparent;
+    color: #9c442b;
+    padding: 0.5rem;
+    font-size: 1rem;
+    text-decoration: underline;
+}
+
+.sign-out:hover {
+    background: #fff3e0;
+}
