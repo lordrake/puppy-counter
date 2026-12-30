@@ -23,3 +23,6 @@ def service_worker(request):
         "counter/service-worker.js",
         content_type="application/javascript",
     )
+
+def offline(request):
+    return render(request, "counter/offline.html")
