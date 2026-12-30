@@ -8,16 +8,18 @@
     <link rel="stylesheet" href="{% static 'counter/style.css' %}">
     <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
 </head>
-<body>
-    <main class="counter-card">
+<body class="counter-page">
+    <main class="counter-card puppy-card">
         <h1>🐶 Puppy Counter</h1>
         <p class="account-name">Signed in as <strong>{{ user.get_username }}</strong></p>
 
         <p>Puppies spotted</p>
         <p class="count">{{ count }}</p>
 
-        {% if count == 1 %}
-            <p>🏅 First Puppy unlocked!</p>
+        {% if unlocked_badge %}
+            <p class="badge-unlock" role="status">{{ unlocked_badge }} unlocked!</p>
+            <div class="confetti" id="milestone-confetti" aria-hidden="true"></div>
+            <script src="{% static 'counter/confetti.js' %}" defer></script>
         {% endif %}
 
         <form method="post" id="puppy-form">
@@ -29,6 +31,16 @@
             <source src="{% static 'counter/bark.mp3' %}" type="audio/mpeg">
         </audio>
 
+        {% if earned_badges %}
+            <section class="badges" aria-labelledby="badge-heading">
+                <h2 id="badge-heading">My badges</h2>
+                <ul role="list">
+                    {% for badge in earned_badges %}
+                        <li>{{ badge }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
 
         <p>
             <a href="{% url 'history' %}">View my history</a>

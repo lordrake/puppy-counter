@@ -61,3 +61,56 @@ class PersonalSightingsTests(TestCase):
         self.assertEqual(client.post("/logout/").status_code, 403)
         self.assertFalse(PuppySighting.objects.exists())
         self.assertEqual(client.get("/history/").status_code, 200)
+
+
+class MilestoneTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="spotter")
+        self.client.force_login(self.user)
+
+    def test_each_badge_is_kept_and_celebrated_once(self):
+        milestones = [
+            (1, "🐾 First Puppy"),
+            (10, "🐶 Puppy Spotter"),
+            (50, "🦴 Puppy Enthusiast"),
+            (100, "🏅 Puppy Champion"),
+            (250, "👑 Puppy Royalty"),
+            (500, "🌈 Puppy Legend"),
+            (1000, "🏆 Puppy Master"),
+        ]
+        previous_count = 0
+        earned_badges = []
+        for threshold, badge in milestones:
+            with self.subTest(threshold=threshold):
+                self.user.sightings.bulk_create([
+                    PuppySighting(owner=self.user)
+                    for _ in range(threshold - previous_count - 1)
+                ])
+                before = self.client.get("/")
+                self.assertEqual(before.context["earned_badges"], earned_badges)
+                self.assertNotContains(before, "milestone-confetti")
+
+                self.assertRedirects(
+                    self.client.post("/"), "/", fetch_redirect_response=False
+                )
+                self.client.head("/")
+                unlocked = self.client.get("/")
+                earned_badges.append(badge)
+                self.assertEqual(unlocked.context["count"], threshold)
+                self.assertEqual(unlocked.context["earned_badges"], earned_badges)
+                self.assertContains(unlocked, f"{badge} unlocked!")
+                self.assertContains(unlocked, "milestone-confetti")
+
+                refreshed = self.client.get("/")
+                self.assertEqual(refreshed.context["earned_badges"], earned_badges)
+                self.assertNotContains(refreshed, "milestone-confetti")
+                previous_count = threshold
+
+    def test_existing_badges_and_non_milestone_posts_do_not_celebrate(self):
+        self.user.sightings.bulk_create([PuppySighting(owner=self.user) for _ in range(10)])
+        self.assertNotContains(self.client.get("/"), "milestone-confetti")
+
+        response = self.client.post("/", follow=True)
+        self.assertEqual(response.context["count"], 11)
+        self.assertEqual(response.context["earned_badges"], ["🐾 First Puppy", "🐶 Puppy Spotter"])
+        self.assertNotContains(response, "milestone-confetti")

@@ -159,3 +159,63 @@ a {
 .sign-out:hover {
     background: #fff3e0;
 }
+
+.counter-page {
+    box-sizing: border-box;
+    padding: 1rem;
+}
+
+.puppy-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 430px;
+    padding: clamp(1.25rem, 5vw, 2rem);
+}
+
+.badge-unlock {
+    border-radius: 12px;
+    background: #fff3e0;
+    padding: 0.75rem;
+    font-weight: 700;
+}
+
+.badges {
+    margin-top: 1.5rem;
+}
+
+.badges h2 {
+    font-size: 1rem;
+}
+
+.badges ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+}
+
+.badges li {
+    border: 1px solid #e8cdbb;
+    border-radius: 99px;
+    background: #fff9f3;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.875rem;
+}
+
+.confetti {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.confetti span {
+    position: absolute;
+    top: -1rem;
+    width: 0.5rem;
+    height: 0.75rem;
+    border-radius: 2px;
+}
