@@ -244,7 +244,8 @@ a {
 
 .counter-page {
     box-sizing: border-box;
-    padding: 1rem;
+    place-items: start center;
+    padding: clamp(1rem, 5vh, 3rem) 1rem 1rem;
 }
 
 .puppy-card {

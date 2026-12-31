@@ -14,15 +14,19 @@
 
     const form = document.getElementById("puppy-form");
     const logButton = form.querySelector("button");
+    const count = document.getElementById("sighting-count");
     const status = document.getElementById("sync-status");
     const syncButton = document.getElementById("sync-now");
     const bark = document.getElementById("bark");
     const offlinePage = !counter.dataset.accountId;
     let accountId;
     let db;
-    let saving = false;
+    let savesInProgress = 0;
+    let displayedCount = Number(count?.dataset.count ?? 0);
     let syncing = false;
+    let syncProblem = "";
     let barkFinished = Promise.resolve();
+    let tapAnimation;
 
     function showStatus(message) {
         status.textContent = message;
@@ -78,6 +82,16 @@
         });
     }
 
+    function animateTap() {
+        if (!logButton.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        tapAnimation?.cancel();
+        tapAnimation = logButton.animate([
+            { transform: "scale(1)" },
+            { transform: "scale(0.95)", offset: 0.35 },
+            { transform: "scale(1)" },
+        ], { duration: 180, easing: "ease-out" });
+    }
+
     async function sync() {
         if (syncing || !hasActiveAccount()) return;
         syncing = true;
@@ -123,14 +137,21 @@
         } catch {
             message = "Couldn’t reach Puppy Counter. Tap Sync now to retry.";
         } finally {
+            syncProblem = message;
             syncing = false;
             syncButton.disabled = false;
             if (hasActiveAccount()) {
                 const pending = await pendingSightings();
-                showPending(pending.length, message);
+                if (message || !navigator.onLine || !pending.length) {
+                    showPending(pending.length, message);
+                } else {
+                    // A local write can finish just as the sync loop empties.
+                    trySync();
+                }
                 if (acknowledged && !pending.length && !message) {
                     await barkFinished;
-                    if (!saving && !syncing && hasActiveAccount()) {
+                    if (!savesInProgress && !syncing && hasActiveAccount()) {
+                        // Refresh the server-confirmed count and any newly earned badge.
                         window.location.replace(counter.dataset.homeUrl);
                     }
                 }
@@ -149,9 +170,10 @@
 
     async function recordSighting(event) {
         event.preventDefault();
-        if (saving || !hasActiveAccount()) return;
-        saving = true;
-        logButton.disabled = true;
+        if (!hasActiveAccount()) return;
+        savesInProgress += 1;
+        animateTap();
+        barkFinished = playBark();
 
         try {
             await useQueue("readwrite", store => store.add({
@@ -163,19 +185,29 @@
             showStatus("This sighting couldn’t be saved on this device. Try tapping again.");
             return;
         } finally {
-            saving = false;
+            savesInProgress -= 1;
             logButton.disabled = !hasActiveAccount();
         }
 
-        // Updating the pending display happens after the record has been safely stored.
-        try {
-            if (hasActiveAccount()) {
-                showPending((await pendingSightings()).length);
-                if (!offlinePage && navigator.onLine) trySync();
-            }
-        } catch {
-            showStatus("Sighting saved on this device. Reopen the app to sync.");
+        if (!hasActiveAccount()) return;
+
+        // The local transaction committed, so this tap can now count on screen.
+        if (count) {
+            displayedCount += 1;
+            count.textContent = displayedCount;
         }
+
+        if (offlinePage || !navigator.onLine || syncProblem) {
+            try {
+                const pending = await pendingSightings();
+                if (hasActiveAccount() && (offlinePage || !navigator.onLine || syncProblem)) {
+                    showPending(pending.length, syncProblem);
+                }
+            } catch {
+                showStatus("Sighting saved on this device. Reopen the app to sync.");
+            }
+        }
+        if (!offlinePage && navigator.onLine) trySync();
     }
 
     async function start() {
@@ -199,13 +231,13 @@
         const pending = await pendingSightings();
         if (!hasActiveAccount()) return;
 
-        form.addEventListener("submit", event => {
-            if (!saving && hasActiveAccount()) barkFinished = playBark();
-            recordSighting(event);
-        });
+        form.addEventListener("submit", recordSighting);
         logButton.disabled = false;
-        showPending(pending.length);
-        if (!offlinePage && navigator.onLine && pending.length) trySync();
+        if (!offlinePage && navigator.onLine && pending.length) {
+            trySync();
+        } else {
+            showPending(pending.length);
+        }
     }
 
     start().catch(() => showStatus(

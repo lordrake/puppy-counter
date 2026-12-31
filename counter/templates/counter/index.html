@@ -16,24 +16,23 @@
         <p class="account-name">Signed in as <strong>{{ user.get_username }}</strong></p>
 
         <p>Puppies spotted</p>
-        <p class="count">{{ count }}</p>
-
-        {% if unlocked_badge %}
-            <p class="badge-unlock" role="status">{{ unlocked_badge }} unlocked!</p>
-            <div class="confetti" id="milestone-confetti" aria-hidden="true"></div>
-            <script src="{% static 'counter/confetti.js' %}" defer></script>
-        {% endif %}
+        <p class="count" id="sighting-count" data-count="{{ count|unlocalize }}" aria-live="polite">{{ count }}</p>
 
         <form method="post" id="puppy-form">
             {% csrf_token %}
             <button type="submit">I saw a puppy! 🐾</button>
         </form>
-        <p id="sync-status" role="status" hidden></p>
-        <button class="sign-out" id="sync-now" type="button" hidden>Sync now</button>
-
         <audio id="bark" preload="auto">
             <source src="{% static 'counter/bark.mp3' %}" type="audio/mpeg">
         </audio>
+
+        <p>
+            <a href="{% url 'history' %}">View my history</a>
+        </p>
+        <form method="post" action="{% url 'logout' %}" id="logout-form">
+            {% csrf_token %}
+            <button class="sign-out" type="submit">Sign out</button>
+        </form>
 
         {% if earned_badges %}
             <section class="badges" aria-labelledby="badge-heading">
@@ -46,16 +45,16 @@
             </section>
         {% endif %}
 
-        <p>
-            <a href="{% url 'history' %}">View my history</a>
-        </p>
-        <form method="post" action="{% url 'logout' %}" id="logout-form">
-            {% csrf_token %}
-            <button class="sign-out" type="submit">Sign out</button>
-        </form>
+        {% if unlocked_badge %}
+            <p class="badge-unlock" role="status">{{ unlocked_badge }} unlocked!</p>
+            <div class="confetti" id="milestone-confetti" aria-hidden="true"></div>
+            <script src="{% static 'counter/confetti.js' %}" defer></script>
+        {% endif %}
+        <p id="sync-status" role="status" hidden></p>
+        <button class="sign-out" id="sync-now" type="button" hidden>Sync now</button>
     </main>
 
-    <script src="{% static 'counter/sightings.js' %}" defer></script>
+    <script src="{% static 'counter/sightings.js' %}?v=5" defer></script>
     <script>
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("{% url 'service-worker' %}");
