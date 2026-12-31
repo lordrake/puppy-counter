@@ -1,9 +1,9 @@
 {% load static %}
-const CACHE = "puppy-v5";
+const CACHE = "puppy-v6";
 const OFFLINE_URL = "{% url 'offline' %}";
 const ASSETS = [
     "{% static 'counter/style.css' %}",
-    "{% static 'counter/sightings.js' %}?v=5",
+    "{% static 'counter/sightings.js' %}?v=6",
     "{% static 'counter/bark.mp3' %}",
 ].map(url => new URL(url, self.location.origin).href);
 

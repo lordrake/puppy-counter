@@ -37,6 +37,12 @@
         return accountId !== null && localStorage.getItem(activeAccountKey) === accountId;
     }
 
+    function currentCsrfToken(targetForm) {
+        // A tab can outlive a login that rotated the shared CSRF cookie.
+        const cookie = document.cookie.split("; ").find(value => value.startsWith("csrftoken="));
+        return cookie?.slice("csrftoken=".length) || targetForm.elements.csrfmiddlewaretoken.value;
+    }
+
     function openQueue() {
         return new Promise((resolve, reject) => {
             const request = indexedDB.open("puppy-counter", 1);
@@ -100,7 +106,6 @@
         let message = "";
 
         try {
-            const csrfToken = form.elements.csrfmiddlewaretoken.value;
             while (hasActiveAccount()) {
                 const pending = await pendingSightings();
                 if (!pending.length) break;
@@ -115,7 +120,7 @@
                         signal: AbortSignal.timeout(10000),
                         headers: {
                             "Content-Type": "application/json",
-                            "X-CSRFToken": csrfToken,
+                            "X-CSRFToken": currentCsrfToken(form),
                         },
                         body: JSON.stringify(sighting),
                     });
@@ -214,7 +219,9 @@
         accountId = counter.dataset.accountId || localStorage.getItem(activeAccountKey);
         if (!offlinePage) localStorage.setItem(activeAccountKey, accountId);
 
-        document.getElementById("logout-form")?.addEventListener("submit", () => {
+        document.getElementById("logout-form")?.addEventListener("submit", event => {
+            const logoutForm = event.currentTarget;
+            logoutForm.elements.csrfmiddlewaretoken.value = currentCsrfToken(logoutForm);
             localStorage.removeItem(activeAccountKey);
         });
         syncButton.addEventListener("click", trySync);
