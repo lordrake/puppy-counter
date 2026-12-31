@@ -5,21 +5,63 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Puppy History</title>
     <link rel="stylesheet" href="{% static 'counter/style.css' %}">
+    <script>
+        const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const historyUrl = new URL(window.location.href);
+        if (deviceZone && historyUrl.searchParams.get("tz") !== deviceZone) {
+            historyUrl.searchParams.set("tz", deviceZone);
+            window.location.replace(historyUrl);
+        }
+    </script>
 </head>
 <body class="history-page">
     <main class="counter-card history-card">
         <h1>🐾 My Sighting History</h1>
 
-        <ul class="sighting-list">
-            {% for sighting in sightings %}
-                <li class="sighting-item">
-                    <span>🐶</span>
-                    <time>{{ sighting.spotted_at }}</time>
-                </li>
-            {% empty %}
-                <li>No puppies spotted yet.</li>
-            {% endfor %}
-        </ul>
+        <nav class="calendar-nav" aria-label="Calendar navigation">
+            {% if previous_month %}
+                <a class="calendar-arrow" href="{% querystring month=previous_month tz=zone %}" aria-label="Previous month">‹</a>
+            {% endif %}
+            <h2 id="calendar-month">{{ month|date:"F Y" }}</h2>
+            {% if next_month %}
+                <a class="calendar-arrow" href="{% querystring month=next_month tz=zone %}" aria-label="Next month">›</a>
+            {% endif %}
+        </nav>
+
+        <table class="sighting-calendar" aria-labelledby="calendar-month">
+            <thead>
+                <tr>
+                    <th scope="col" abbr="Monday">Mon</th>
+                    <th scope="col" abbr="Tuesday">Tue</th>
+                    <th scope="col" abbr="Wednesday">Wed</th>
+                    <th scope="col" abbr="Thursday">Thu</th>
+                    <th scope="col" abbr="Friday">Fri</th>
+                    <th scope="col" abbr="Saturday">Sat</th>
+                    <th scope="col" abbr="Sunday">Sun</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in weeks %}
+                    <tr>
+                        {% for day in week %}
+                            {% if day %}
+                                <td{% if day.count %} class="has-sightings"{% endif %}>
+                                    <time datetime="{{ day.date|date:'Y-m-d' }}"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</time>
+                                    {% if day.count %}
+                                        <span class="calendar-count"><span aria-hidden="true">🐶</span> {{ day.count }}<span class="visually-hidden"> sighting{{ day.count|pluralize }}</span></span>
+                                    {% endif %}
+                                </td>
+                            {% else %}
+                                <td class="outside-month"></td>
+                            {% endif %}
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if not has_sightings %}
+            <p class="calendar-empty">No sightings this month.</p>
+        {% endif %}
 
         <a class="back-link" href="{% url 'index' %}">
             ← Back to counter

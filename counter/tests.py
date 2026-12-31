@@ -105,22 +105,25 @@ class PersonalSightingsTests(TestCase):
         alice = users.create_user(username="alice")
         bob = users.create_user(username="bob")
         legacy_sighting = PuppySighting.objects.create()
-        bob_sighting = bob.sightings.create()
+        bob.sightings.create()
         self.client.force_login(alice)
 
         self.assertEqual(self.client.get("/").context["count"], 0)
         self.assertRedirects(self.client.post("/", {"owner": bob.pk}), "/")
-        alice_sighting = alice.sightings.get()
         count = self.client.get("/")
         history = self.client.get("/history/")
         self.assertEqual(count.context["count"], 1)
-        self.assertEqual(list(history.context["sightings"]), [alice_sighting])
+        self.assertEqual(
+            sum(day["count"] for week in history.context["weeks"] for day in week if day),
+            1,
+        )
         for response in (count, history):
             self.assertIn("no-store", response.headers["Cache-Control"])
 
         self.client.force_login(bob)
         self.assertEqual(self.client.get("/").context["count"], 1)
-        self.assertEqual(list(self.client.get("/history/").context["sightings"]), [bob_sighting])
+        bob_calendar = self.client.get("/history/").context["weeks"]
+        self.assertEqual(sum(day["count"] for week in bob_calendar for day in week if day), 1)
         legacy_sighting.refresh_from_db()
         self.assertIsNone(legacy_sighting.owner)
 
@@ -150,6 +153,41 @@ class PersonalSightingsTests(TestCase):
         self.assertEqual(client.post("/logout/").status_code, 403)
         self.assertFalse(PuppySighting.objects.exists())
         self.assertEqual(client.get("/history/").status_code, 200)
+
+
+class HistoryCalendarTests(TestCase):
+    def test_calendar_groups_sightings_by_device_date_within_the_month(self):
+        user = get_user_model().objects.create_user(username="spotter")
+        other_user = get_user_model().objects.create_user(username="another-spotter")
+        for timestamp in (
+            "2026-05-31T13:59:59+00:00",  # May 31 in Sydney
+            "2026-05-31T14:00:00+00:00",  # June 1 in Sydney
+            "2026-06-01T04:30:00+00:00",  # June 1 in Sydney
+            "2026-06-30T14:00:00+00:00",  # July 1 in Sydney
+        ):
+            user.sightings.create(spotted_at=datetime.fromisoformat(timestamp))
+        other_user.sightings.create(spotted_at=datetime.fromisoformat("2026-06-01T04:30:00+00:00"))
+        self.client.force_login(user)
+
+        response = self.client.get("/history/", {"month": "2026-06", "tz": "Australia/Sydney"})
+        counts = {
+            day["date"].isoformat(): day["count"]
+            for week in response.context["weeks"]
+            for day in week
+            if day and day["count"]
+        }
+        self.assertEqual(counts, {"2026-06-01": 2})
+        self.assertContains(response, "June 2026")
+        self.assertContains(response, "🐶")
+
+    def test_navigation_crosses_the_year_and_renders_an_empty_month(self):
+        user = get_user_model().objects.create_user(username="spotter")
+        self.client.force_login(user)
+
+        response = self.client.get("/history/", {"month": "2026-12", "tz": "UTC"})
+        self.assertEqual(response.context["previous_month"], "2026-11")
+        self.assertEqual(response.context["next_month"], "2027-01")
+        self.assertContains(response, "No sightings this month.")
 
 
 class MilestoneTests(TestCase):

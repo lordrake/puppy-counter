@@ -1,13 +1,18 @@
 import json
-from datetime import UTC
+from calendar import Calendar
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.db import IntegrityError, transaction
+from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import is_naive
 from django.views.decorators.cache import never_cache
@@ -129,9 +134,51 @@ def sync_sighting(request):
 @login_required
 @require_safe
 def history(request):
-    sightings = request.user.sightings.order_by("-spotted_at")
+    try:
+        zone = ZoneInfo(request.GET["tz"])
+    except (KeyError, ValueError, ZoneInfoNotFoundError):
+        zone = timezone.get_default_timezone()
 
-    return render(request, "counter/history.html", {"sightings": sightings})
+    today = timezone.localdate(timezone=zone)
+    try:
+        month = date.fromisoformat(request.GET["month"] + "-01")
+        # Leave room to calculate the adjacent month and convert its boundaries.
+        if not 2 <= month.year <= 9998:
+            raise ValueError("Month is out of range.")
+    except (KeyError, ValueError):
+        month = today.replace(day=1)
+
+    next_month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    previous_month = (month - timedelta(days=1)).replace(day=1)
+
+    # Filter by the month boundaries in local time, then count by local date.
+    daily_counts = dict(
+        request.user.sightings.filter(
+            spotted_at__gte=datetime.combine(month, time.min, tzinfo=zone),
+            spotted_at__lt=datetime.combine(next_month, time.min, tzinfo=zone),
+        )
+        .annotate(day=TruncDate("spotted_at", tzinfo=zone))
+        .values("day")
+        .annotate(total=Count("pk"))
+        .values_list("day", "total")
+    )
+    weeks = [
+        [
+            {"date": day, "count": daily_counts.get(day, 0), "is_today": day == today}
+            if day.month == month.month else None
+            for day in week
+        ]
+        for week in Calendar().monthdatescalendar(month.year, month.month)
+    ]
+
+    return render(request, "counter/history.html", {
+        "month": month,
+        "previous_month": previous_month.isoformat()[:7] if previous_month.year >= 2 else None,
+        "next_month": next_month.isoformat()[:7] if next_month.year <= 9998 else None,
+        "zone": zone.key,
+        "weeks": weeks,
+        "has_sightings": bool(daily_counts),
+    })
 
 
 def service_worker(request):
