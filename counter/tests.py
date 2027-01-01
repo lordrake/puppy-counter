@@ -241,3 +241,49 @@ class MilestoneTests(TestCase):
         self.assertEqual(response.context["count"], 11)
         self.assertEqual(response.context["earned_badges"], ["🐾 First Puppy", "🐶 Puppy Spotter"])
         self.assertNotContains(response, "milestone-confetti")
+
+
+class SightingCorrectionTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="editor")
+        self.client.force_login(self.user)
+        self.day = "/history/2026-03-29/?tz=Europe/Rome"
+        self.payload = {
+            "account_id": self.user.pk,
+            "client_id": "344704a5-297d-4c48-bdac-016ac46d717e",
+            "spotted_at": "2026-03-28T23:15:00Z",
+        }
+
+    def sync(self, **changes):
+        return self.client.post(reverse("sync-sighting"), self.payload | changes,
+                                content_type="application/json")
+
+    def test_delayed_upload_after_undo_stays_removed(self):
+        self.assertEqual(self.sync(operation="undo").status_code, 200)
+        self.assertEqual(self.sync().status_code, 200)
+        self.assertFalse(self.user.sightings.exists())
+
+    def test_day_edits_and_retries(self):
+        response = self.client.get(self.day)
+        add = {"action": "add", "add_id": str(response.context["add_id"])}
+        self.client.post(self.day, add)
+        self.client.post(self.day, add)
+        self.assertEqual(self.user.sightings.count(), 1)
+        self.sync()
+        row = self.user.sightings.get(client_id=self.payload["client_id"])
+        self.assertContains(self.client.get(self.day), "00:15")
+        moved = self.client.post(self.day, {"action": "move", "id": row.pk, "destination": "2026-04-01"})
+        self.assertContains(self.client.get(moved.url), "00:15")
+        self.assertEqual(self.sync().status_code, 200)
+        self.client.post(moved.url, {"action": "remove", "id": row.pk})
+        self.assertEqual(self.sync().status_code, 200)
+        self.assertEqual(self.user.sightings.count(), 1)
+
+    def test_undo_targets_rendered_row_and_respects_ownership(self):
+        first = self.user.sightings.create()
+        second = self.user.sightings.create()
+        other = get_user_model().objects.create_user(username="other").sightings.create()
+        for row in [first, first, other]:
+            self.client.post("/", {"undo_id": row.pk})
+        self.assertEqual(list(self.user.sightings.all()), [second])
+        self.assertTrue(PuppySighting.objects.filter(pk=other.pk).exists())

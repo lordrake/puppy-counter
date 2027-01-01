@@ -19,6 +19,8 @@
     const syncButton = document.getElementById("sync-now");
     const bark = document.getElementById("bark");
     const offlinePage = !counter.dataset.accountId;
+    const undoForm = document.getElementById("undo-form");
+    let undoTarget;
     let accountId;
     let db;
     let savesInProgress = 0;
@@ -91,14 +93,15 @@
                 for (const sighting of pending) {
                     if (!hasActiveAccount()) return;
                     const response = await postSighting(
-                        counter.dataset.syncUrl, currentCsrfToken(form), sighting
+                        counter.dataset.syncUrl, currentCsrfToken(form),
+                        sighting.operation === "undo" ? { ...sighting, client_id: sighting.target } : sighting
                     );
 
                     if (response.status === 401 || response.status === 403) {
                         message = "Reopen Puppy Counter and sign in to sync.";
                         break;
                     }
-                    if (!response.ok || (await response.json()).client_id !== sighting.client_id) {
+                    if (!response.ok || (await response.json()).client_id !== (sighting.target || sighting.client_id)) {
                         message = "Sync failed. Tap Sync now to retry.";
                         break;
                     }
@@ -149,12 +152,13 @@
         animateTap();
         barkFinished = playBark();
 
+        const sighting = {
+            account_id: Number(accountId),
+            client_id: crypto.randomUUID(),
+            spotted_at: new Date().toISOString(),
+        };
         try {
-            await useQueue(db, "readwrite", store => store.add({
-                account_id: Number(accountId),
-                client_id: crypto.randomUUID(),
-                spotted_at: new Date().toISOString(),
-            }));
+            await useQueue(db, "readwrite", store => store.add(sighting));
         } catch {
             showStatus("This sighting couldn’t be saved on this device. Try tapping again.");
             return;
@@ -164,6 +168,9 @@
         }
 
         if (!hasActiveAccount()) return;
+
+        undoTarget = sighting;
+        undoForm.hidden = false;
 
         // The local transaction committed, so this tap can now count on screen.
         if (count) {
@@ -207,6 +214,45 @@
         const pending = await pendingSightings();
         if (!hasActiveAccount()) return;
 
+        const cancelled = new Set(pending.filter(row => row.operation === "undo").map(row => row.target));
+        undoTarget = pending.filter(row => !row.operation && !cancelled.has(row.client_id))
+            .sort((a, b) => b.spotted_at.localeCompare(a.spotted_at))[0];
+        const savedId = undoForm.dataset.clientId;
+        if (!undoTarget && savedId && !cancelled.has(savedId)) {
+            undoTarget = { client_id: savedId, account_id: Number(accountId),
+                spotted_at: undoForm.dataset.spottedAt };
+        }
+        if (!undoTarget && cancelled.has(savedId)) undoForm.hidden = true;
+        if (undoTarget) undoForm.hidden = false;
+
+        undoForm.addEventListener("submit", async event => {
+            if (!hasActiveAccount()) {
+                event.preventDefault();
+                return;
+            }
+            if (!undoTarget) return; // Server-rendered form targets a specific saved row.
+            event.preventDefault();
+            const target = undoTarget;
+            undoForm.hidden = true;
+            savesInProgress++;
+            try {
+                // A separate key survives an in-flight acknowledgement of the original tap.
+                await useQueue(db, "readwrite", store => store.put({
+                    ...target, client_id: "undo:" + target.client_id,
+                    target: target.client_id, operation: "undo",
+                }));
+                if (undoTarget === target) undoTarget = null;
+                if (count) count.textContent = Math.max(0, --displayedCount);
+                if (!offlinePage && navigator.onLine) trySync();
+                else showStatus("Count undone. It will sync when you’re online.");
+            } catch {
+                undoForm.hidden = false;
+                showStatus("Couldn’t save the undo. Try again.");
+            } finally {
+                savesInProgress--;
+            }
+        });
+
         if (!offlinePage && "serviceWorker" in navigator) {
             let needsRefresh = false;
             function refreshWalk() {
@@ -219,7 +265,13 @@
             navigator.serviceWorker.addEventListener("message", event => {
                 if (event.data?.type !== "walk-sighting" || event.data.account !== accountId ||
                     !hasActiveAccount()) return;
-                if (event.data.saved && count) count.textContent = ++displayedCount;
+                if (event.data.saved && count) {
+                    count.textContent = ++displayedCount;
+                    if (event.data.sighting) {
+                        undoTarget = event.data.sighting;
+                        undoForm.hidden = false;
+                    }
+                }
                 if (event.data.synced) {
                     needsRefresh = true;
                     refreshWalk();

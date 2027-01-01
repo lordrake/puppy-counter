@@ -345,3 +345,21 @@ a {
     font-size: 0.875rem;
     margin: 0.5rem 0;
 }
+
+.calendar-day {
+    display: block;
+    min-height: 3rem;
+    color: inherit;
+    text-decoration: none;
+}
+.calendar-day:hover, .calendar-day:focus-visible { background: #ffe2c0; }
+.day-editor { text-align: left; }
+.day-editor h1 { font-size: 1.55rem; }
+.day-row { margin-top: 1rem; border-top: 1px solid #e8cdbb; }
+.day-row h2 { font-size: 1.1rem; }
+.day-row form { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.day-row input, .day-row button { padding: .6rem; font-size: 1rem; }
+
+#undo-form {
+    margin-top: 1.5rem;
+}

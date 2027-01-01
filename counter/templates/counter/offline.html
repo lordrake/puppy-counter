@@ -13,11 +13,15 @@
         <form id="puppy-form">
             <button type="submit" disabled>I saw a puppy! 🐾</button>
         </form>
+        <form id="undo-form" method="post" action="{% url 'index' %}"{% if not last_sighting %} hidden{% endif %}>
+            <input type="hidden" name="undo_id" value="{{ last_sighting.pk }}">
+            <button type="submit" class="sign-out">Undo last count</button>
+        </form>
         <p id="sync-status" role="status">Open Puppy Counter online and sign in to enable offline sightings.</p>
         <button class="sign-out" id="sync-now" type="button">Sync now</button>
         <audio id="bark" preload="auto" src="{% static 'counter/bark.mp3' %}"></audio>
     </main>
-    <script src="{% static 'counter/queue.js' %}?v=7" defer></script>
-    <script src="{% static 'counter/sightings.js' %}?v=7" defer></script>
+    <script src="{% static 'counter/queue.js' %}?v=8" defer></script>
+    <script src="{% static 'counter/sightings.js' %}?v=8" defer></script>
 </body>
 </html>

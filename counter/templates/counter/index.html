@@ -22,6 +22,11 @@
             {% csrf_token %}
             <button type="submit">I saw a puppy! 🐾</button>
         </form>
+        <form id="undo-form" data-client-id="{{ last_sighting.client_id|default:'' }}" data-spotted-at="{{ last_sighting.spotted_at|date:'c' }}" method="post" action="{% url 'index' %}"{% if not last_sighting %} hidden{% endif %}>
+            {% csrf_token %}
+            <input type="hidden" name="undo_id" value="{{ last_sighting.pk }}">
+            <button type="submit" class="sign-out">Undo last count</button>
+        </form>
         <audio id="bark" preload="auto">
             <source src="{% static 'counter/bark.mp3' %}" type="audio/mpeg">
         </audio>
@@ -68,13 +73,13 @@
         <button class="sign-out" id="sync-now" type="button" hidden>Sync now</button>
     </main>
 
-    <script src="{% static 'counter/queue.js' %}?v=7" defer></script>
-    <script src="{% static 'counter/sightings.js' %}?v=7" defer></script>
+    <script src="{% static 'counter/queue.js' %}?v=8" defer></script>
+    <script src="{% static 'counter/sightings.js' %}?v=8" defer></script>
     <script>
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("{% url 'service-worker' %}");
         }
     </script>
-    <script src="{% static 'counter/walk.js' %}?v=7" defer></script>
+    <script src="{% static 'counter/walk.js' %}?v=8" defer></script>
 </body>
 </html>

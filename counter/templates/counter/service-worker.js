@@ -1,13 +1,13 @@
 {% load static %}
-importScripts("{% static 'counter/queue.js' %}?v=7");
-importScripts("{% static 'counter/walk.js' %}?v=7");
-const CACHE = "puppy-v7";
+importScripts("{% static 'counter/queue.js' %}?v=8");
+importScripts("{% static 'counter/walk.js' %}?v=8");
+const CACHE = "puppy-v8";
 const OFFLINE_URL = "{% url 'offline' %}";
 const ASSETS = [
     "{% static 'counter/style.css' %}",
-    "{% static 'counter/queue.js' %}?v=7",
-    "{% static 'counter/walk.js' %}?v=7",
-    "{% static 'counter/sightings.js' %}?v=7",
+    "{% static 'counter/queue.js' %}?v=8",
+    "{% static 'counter/walk.js' %}?v=8",
+    "{% static 'counter/sightings.js' %}?v=8",
     "{% static 'counter/bark.mp3' %}",
 ].map(url => new URL(url, self.location.origin).href);
 
@@ -72,7 +72,7 @@ async function recordWalkTap(notification, spottedAt) {
     if ((await currentWalk(self.registration))?.data.id === data.id) {
         await showWalk(self.registration, data, "Saved on this phone.");
     }
-    await informPages({ type: "walk-sighting", account: data.account, saved: true });
+    await informPages({ type: "walk-sighting", account: data.account, saved: true, sighting });
     return { data, sighting };
 }
 

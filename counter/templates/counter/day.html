@@ -1,0 +1,26 @@
+{% load static tz %}
+<!doctype html>
+<html lang="en"><head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ day|date:"j F" }} · Puppy sightings</title>
+<link rel="stylesheet" href="{% static 'counter/style.css' %}">
+</head><body class="history-page"><main class="counter-card history-card day-editor">
+<a href="{% url 'history' %}?month={{ day|date:'Y-m' }}&amp;tz={{ zone|urlencode }}">← Calendar</a>
+<h1>{{ day|date:"l, j F Y" }}</h1>
+<p>{{ rows|length }} sighting{{ rows|length|pluralize }}</p>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="add_id" value="{{ add_id }}">
+<button name="action" value="add">Add a sighting</button>
+</form>
+{% for row in rows %}
+<section class="day-row">
+<h2>🐾 {{ row.spotted_at|timezone:zone|date:"H:i" }}</h2>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="id" value="{{ row.pk }}">
+<label>Move to <input type="date" name="destination" value="{{ day|date:'Y-m-d' }}" required></label>
+<button name="action" value="move">Move</button>
+<button class="sign-out" name="action" value="remove" formnovalidate>Remove</button>
+</form>
+</section>
+{% endfor %}
+</main></body></html>

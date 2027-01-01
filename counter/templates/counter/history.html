@@ -46,10 +46,12 @@
                         {% for day in week %}
                             {% if day %}
                                 <td{% if day.count %} class="has-sightings"{% endif %}>
+                                    <a class="calendar-day" href="{% url 'sighting-day' day.date|date:'Y-m-d' %}?tz={{ zone|urlencode }}" aria-label="{{ day.date|date:'F j' }}, {{ day.count }} sighting{{ day.count|pluralize }}">
                                     <time datetime="{{ day.date|date:'Y-m-d' }}"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</time>
                                     {% if day.count %}
                                         <span class="calendar-count"><span aria-hidden="true">🐶</span> {{ day.count }}<span class="visually-hidden"> sighting{{ day.count|pluralize }}</span></span>
                                     {% endif %}
+                                    </a>
                                 </td>
                             {% else %}
                                 <td class="outside-month"></td>
