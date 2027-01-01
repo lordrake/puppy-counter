@@ -60,6 +60,10 @@ def index(request):
 
     count = sightings.count()
     earned_badges = [label for threshold, label in MILESTONES.items() if threshold <= count]
+    badges = [
+        {"label": label, "threshold": threshold, "remaining": max(0, threshold - count)}
+        for threshold, label in MILESTONES.items()
+    ]
     unlocked_badge = None
     if request.method == "GET":
         unlocked_threshold = request.session.pop("unlocked_badge_threshold", None)
@@ -68,6 +72,8 @@ def index(request):
     return render(request, "counter/index.html", {
         "count": count,
         "earned_badges": earned_badges,
+        "badges": badges,
+        "next_badge": next((badge for badge in badges if badge["remaining"]), None),
         "unlocked_badge": unlocked_badge,
     })
 

@@ -43,31 +43,8 @@
         return cookie?.slice("csrftoken=".length) || targetForm.elements.csrfmiddlewaretoken.value;
     }
 
-    function openQueue() {
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open("puppy-counter", 1);
-            request.onupgradeneeded = () => {
-                const queue = request.result.createObjectStore("sightings", { keyPath: "client_id" });
-                queue.createIndex("account", "account_id");
-            };
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("The sightings database is blocked."));
-        });
-    }
-
-    function useQueue(mode, operation) {
-        return new Promise((resolve, reject) => {
-            const transaction = db.transaction("sightings", mode);
-            const request = operation(transaction.objectStore("sightings"));
-            // A successful request can still be rolled back. Wait for the transaction.
-            transaction.oncomplete = () => resolve(request.result);
-            transaction.onabort = () => reject(transaction.error);
-        });
-    }
-
     function pendingSightings() {
-        return useQueue("readonly", store => store.index("account").getAll(Number(accountId)));
+        return useQueue(db, "readonly", store => store.index("account").getAll(Number(accountId)));
     }
 
     function showPending(total, message = "") {
@@ -113,17 +90,9 @@
 
                 for (const sighting of pending) {
                     if (!hasActiveAccount()) return;
-                    const response = await fetch(counter.dataset.syncUrl, {
-                        method: "POST",
-                        credentials: "same-origin",
-                        redirect: "error",
-                        signal: AbortSignal.timeout(10000),
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-CSRFToken": currentCsrfToken(form),
-                        },
-                        body: JSON.stringify(sighting),
-                    });
+                    const response = await postSighting(
+                        counter.dataset.syncUrl, currentCsrfToken(form), sighting
+                    );
 
                     if (response.status === 401 || response.status === 403) {
                         message = "Reopen Puppy Counter and sign in to sync.";
@@ -134,7 +103,7 @@
                         break;
                     }
 
-                    await useQueue("readwrite", store => store.delete(sighting.client_id));
+                    await useQueue(db, "readwrite", store => store.delete(sighting.client_id));
                     acknowledged = true;
                 }
                 if (message) break;
@@ -181,7 +150,7 @@
         barkFinished = playBark();
 
         try {
-            await useQueue("readwrite", store => store.add({
+            await useQueue(db, "readwrite", store => store.add({
                 account_id: Number(accountId),
                 client_id: crypto.randomUUID(),
                 spotted_at: new Date().toISOString(),
@@ -238,6 +207,27 @@
         const pending = await pendingSightings();
         if (!hasActiveAccount()) return;
 
+        if (!offlinePage && "serviceWorker" in navigator) {
+            let needsRefresh = false;
+            function refreshWalk() {
+                if (document.hidden || !hasActiveAccount() || !navigator.onLine ||
+                    syncing || savesInProgress) return;
+                if (needsRefresh) window.location.replace(counter.dataset.homeUrl);
+                else trySync();
+            }
+            document.addEventListener("visibilitychange", refreshWalk);
+            navigator.serviceWorker.addEventListener("message", event => {
+                if (event.data?.type !== "walk-sighting" || event.data.account !== accountId ||
+                    !hasActiveAccount()) return;
+                if (event.data.saved && count) count.textContent = ++displayedCount;
+                if (event.data.synced) {
+                    needsRefresh = true;
+                    refreshWalk();
+                } else {
+                    pendingSightings().then(rows => showPending(rows.length));
+                }
+            });
+        }
         form.addEventListener("submit", recordSighting);
         logButton.disabled = false;
         if (!offlinePage && navigator.onLine && pending.length) {

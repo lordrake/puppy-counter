@@ -1,9 +1,13 @@
 {% load static %}
-const CACHE = "puppy-v6";
+importScripts("{% static 'counter/queue.js' %}?v=7");
+importScripts("{% static 'counter/walk.js' %}?v=7");
+const CACHE = "puppy-v7";
 const OFFLINE_URL = "{% url 'offline' %}";
 const ASSETS = [
     "{% static 'counter/style.css' %}",
-    "{% static 'counter/sightings.js' %}?v=6",
+    "{% static 'counter/queue.js' %}?v=7",
+    "{% static 'counter/walk.js' %}?v=7",
+    "{% static 'counter/sightings.js' %}?v=7",
     "{% static 'counter/bark.mp3' %}",
 ].map(url => new URL(url, self.location.origin).href);
 
@@ -34,5 +38,81 @@ self.addEventListener("fetch", event => {
         event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL, { cacheName: CACHE })));
     } else if (ASSETS.includes(request.url)) {
         event.respondWith(fetch(request).catch(() => caches.match(request, { cacheName: CACHE })));
+    }
+});
+
+async function informPages(message) {
+    const pages = await self.clients.matchAll({ type: "window" });
+    for (const page of pages) page.postMessage(message);
+}
+
+async function recordWalkTap(notification, spottedAt) {
+    const current = await currentWalk(self.registration);
+    if (!current || current.data.id !== notification.data.id) return;
+    const data = current.data;
+    const sighting = {
+        account_id: Number(data.account),
+        client_id: crypto.randomUUID(),
+        spotted_at: spottedAt,
+    };
+
+    let db;
+    try {
+        db = await openQueue();
+        await useQueue(db, "readwrite", store => store.add(sighting));
+    } catch {
+        db?.close();
+        await showWalk(self.registration, data, "Couldn’t save. Try again.");
+        return;
+    }
+
+    db.close();
+    data.taps += 1;
+    // Ending the walk while IndexedDB was writing should not bring it back.
+    if ((await currentWalk(self.registration))?.data.id === data.id) {
+        await showWalk(self.registration, data, "Saved on this phone.");
+    }
+    await informPages({ type: "walk-sighting", account: data.account, saved: true });
+    return { data, sighting };
+}
+
+async function syncWalkTap({ data, sighting }) {
+    let db;
+    try {
+        const response = await postSighting("{% url 'sync-sighting' %}", data.csrf, sighting);
+        if (response.ok && (await response.json()).client_id === sighting.client_id) {
+            db = await openQueue();
+            await useQueue(db, "readwrite", store => store.delete(sighting.client_id));
+            await informPages({ type: "walk-sighting", account: data.account, synced: true });
+        }
+    } catch {
+        // The signed-in page retries queued sightings with the same UUID.
+    } finally {
+        db?.close();
+    }
+}
+
+// Serialize taps so repeated clicks on the same notification can't overwrite the tally.
+let walkActions = Promise.resolve();
+self.addEventListener("notificationclick", event => {
+    const notification = event.notification;
+    if (notification.tag !== walkTag) return;
+    const spottedAt = new Date().toISOString();
+    if (event.action === "end") {
+        walkActions = walkActions.catch(console.error).then(async () => {
+            const current = await currentWalk(self.registration);
+            if (current?.data.id === notification.data.id) current.close();
+            await informPages({ type: "walk-ended" });
+        });
+        event.waitUntil(walkActions);
+    } else if (event.action === "add") {
+        walkActions = walkActions.catch(console.error).then(() => recordWalkTap(notification, spottedAt));
+        // Network timeouts must never hold up the next local tap.
+        event.waitUntil(walkActions.then(tap => tap && syncWalkTap(tap)));
+    }
+});
+self.addEventListener("notificationclose", event => {
+    if (event.notification.tag === walkTag) {
+        event.waitUntil(informPages({ type: "walk-ended" }));
     }
 });

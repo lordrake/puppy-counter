@@ -263,28 +263,48 @@ a {
 }
 
 .badges {
-    margin-top: 1.5rem;
+    margin-top: 1.25rem;
+    background: #fff8ef;
+    border: 1px solid #e8cdbb;
+    border-radius: 16px;
+    text-align: left;
 }
 
-.badges h2 {
-    font-size: 1rem;
+.badges summary {
+    cursor: pointer;
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem;
+    border-radius: inherit;
 }
+
+.badges summary::-webkit-details-marker { display: none; }
+.badges .when-open, .badges[open] .when-closed { display: none; }
+.badges[open] .when-open { display: inline; }
+.badge-title { font-size: 1.3rem; font-weight: 700; }
+.badge-action { color: #84381f; font-weight: 600; }
 
 .badges ul {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem;
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0 0.75rem 0.75rem;
     list-style: none;
-    padding: 0;
 }
 
 .badges li {
-    border: 1px solid #e8cdbb;
-    border-radius: 99px;
-    background: #fff9f3;
-    padding: 0.4rem 0.7rem;
-    font-size: 0.875rem;
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    background: #ffecd7;
+}
+
+.badges li span { font-size: 0.875rem; }
+.badges li.locked {
+    background: #eee;
+    color: #515151;
+    filter: grayscale(1);
 }
 
 .confetti {
@@ -301,4 +321,27 @@ a {
     width: 0.5rem;
     height: 0.75rem;
     border-radius: 2px;
+}
+
+#walk {
+    margin: 1.25rem auto 0;
+    max-width: 20rem;
+}
+
+#walk-toggle {
+    background: #fff3e0;
+    color: #84381f;
+    border: 1px solid #e8cdbb;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 0.7rem 1.4rem;
+}
+
+#walk-toggle:hover {
+    background: #fae3c7;
+}
+
+#walk-status {
+    font-size: 0.875rem;
+    margin: 0.5rem 0;
 }
