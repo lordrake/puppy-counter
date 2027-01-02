@@ -180,6 +180,20 @@ class HistoryCalendarTests(TestCase):
         self.assertContains(response, "June 2026")
         self.assertContains(response, "🐶")
 
+    def test_history_summary_uses_active_local_dates_across_new_year(self):
+        user = get_user_model().objects.create_user(username="spotter")
+        self.client.force_login(user)
+        for stamp in ("2026-12-31T22:59Z", "2026-12-31T23:00Z",
+                      "2027-01-01T22:59Z", "2027-01-01T23:00Z"):
+            user.sightings.create(spotted_at=datetime.fromisoformat(stamp))
+        user.sightings.create(spotted_at=datetime.fromisoformat("2027-01-02T10:00Z"), removed=True)
+        response = self.client.get("/history/", {"month": "2027-01", "tz": "Europe/Rome"})
+        self.assertEqual(response.context["month_total"], 3)
+        self.assertEqual(response.context["active_days"], 2)
+        self.assertEqual(response.context["daily_peak"], 2)
+        self.assertEqual([(day.day, n) for day, n in response.context["sighting_days"]], [(2, 1), (1, 2)])
+        self.assertContains(response, "/history/2027-01-01/?tz=Europe/Rome", count=2)
+
     def test_navigation_crosses_the_year_and_renders_an_empty_month(self):
         user = get_user_model().objects.create_user(username="spotter")
         self.client.force_login(user)
@@ -194,6 +208,29 @@ class MilestoneTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="spotter")
         self.client.force_login(self.user)
+
+    def test_badge_collection_tracks_first_unlock_and_undo(self):
+        url = reverse("badges")
+        empty = self.client.get(url)
+        self.assertContains(empty, "0 of 7 earned")
+        self.assertContains(empty, "1 more sighting to")
+        self.assertContains(empty, ">Locked<", count=7)
+        self.client.post("/")
+        earned = self.client.get(url)
+        self.assertContains(earned, "1 of 7 earned")
+        self.assertContains(earned, "<h2>First Puppy</h2>")
+        self.assertContains(earned, 'max="10" value="1"')
+        self.assertContains(earned, "50 sightings · 49 to go")
+        self.client.post("/", {"undo_id": self.user.sightings.get().pk})
+        self.assertContains(self.client.get(url), "0 of 7 earned")
+
+    def test_completed_collection_has_no_pending_goal(self):
+        PuppySighting.objects.bulk_create([PuppySighting(owner=self.user) for _ in range(1001)])
+        for page in (reverse("badges"), reverse("index")):
+            response = self.client.get(page)
+            self.assertContains(response, "All 7 badges earned!")
+            self.assertNotContains(response, "<progress")
+            self.assertEqual(response.context["featured"]["name"], "Puppy Master")
 
     def test_each_badge_is_kept_and_celebrated_once(self):
         milestones = [

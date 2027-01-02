@@ -4,7 +4,7 @@
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if creating_account %}Create account{% else %}Sign in{% endif %} · Puppy Counter</title>
-    <link rel="stylesheet" href="{% static 'counter/style.css' %}">
+    <link rel="stylesheet" href="{% static 'counter/style.css' %}?v=17">
     <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
 </head>
 <body class="account-page">
@@ -23,7 +23,7 @@
             <p>New to Puppy Counter? <a href="{% url 'signup' %}">Create an account</a></p>
         {% endif %}
     </main>
-    <script src="{% static 'counter/sightings.js' %}?v=8" defer></script>
-    <script src="{% static 'counter/walk.js' %}?v=8" defer></script>
+    <script src="{% static 'counter/sightings.js' %}?v=14" defer></script>
+    <script src="{% static 'counter/walk.js' %}?v=14" defer></script>
 </body>
 </html>

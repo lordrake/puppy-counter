@@ -1,0 +1,4 @@
+<section class="counter-sync" aria-label="Account sync">
+    <p id="sync-status" role="status">{% if offline %}Sign in online once to enable offline logging.{% else %}Checking sync…{% endif %}</p>
+    <button class="counter-secondary" id="sync-now" type="button"{% if not offline %} hidden{% endif %}>Sync account</button>
+</section>

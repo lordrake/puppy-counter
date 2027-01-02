@@ -2,6 +2,74 @@
     const activeAccountKey = "puppy-counter-active-account";
     const counter = document.querySelector("[data-sighting-counter]");
 
+    function currentCsrfToken(targetForm) {
+        // A tab can outlive a login that rotated the shared CSRF cookie.
+        const cookie = document.cookie.split("; ").find(value => value.startsWith("csrftoken="));
+        return cookie?.slice("csrftoken=".length) || targetForm.elements.csrfmiddlewaretoken.value;
+    }
+
+    const soundToggle = document.getElementById("sound-toggle");
+    const soundPref = document.getElementById("sound-pref");
+    const vibratePref = document.getElementById("vibrate-pref");
+    const canVibrate = typeof navigator.vibrate === "function";
+    let sound = true;
+    let vibrate = false;
+
+    function renderPreferences() {
+        if (soundToggle) {
+            soundToggle.hidden = false;
+            soundToggle.setAttribute("aria-pressed", String(sound));
+            soundToggle.querySelector("span").textContent = sound ? "Sound on" : "Muted";
+            if (!sound) document.getElementById("bark").pause();
+        }
+        if (soundPref) {
+            soundPref.checked = sound;
+            vibratePref.checked = canVibrate && vibrate;
+            vibratePref.disabled = !canVibrate;
+            document.getElementById("vibration-note").hidden = canVibrate;
+            document.querySelector(".preferences").hidden = false;
+        }
+    }
+
+    function readPreferences() {
+        try {
+            sound = localStorage.getItem("puppy-counter-sound") !== "off";
+            vibrate = localStorage.getItem("puppy-counter-vibrate") === "on";
+        } catch { /* Use session defaults when storage is blocked. */ }
+        renderPreferences();
+    }
+
+    function setPreference(name, enabled) {
+        if (name === "sound") sound = enabled;
+        else vibrate = enabled;
+        try {
+            localStorage.setItem("puppy-counter-" + name, enabled ? "on" : "off");
+        } catch { /* Keep the current page usable. */ }
+        renderPreferences();
+    }
+
+    if (soundToggle || soundPref) {
+        readPreferences();
+        window.addEventListener("pageshow", readPreferences);
+        window.addEventListener("storage", readPreferences);
+        soundToggle?.addEventListener("click", () => setPreference("sound", !sound));
+        soundPref?.addEventListener("change", () => setPreference("sound", soundPref.checked));
+        vibratePref?.addEventListener("change", () => setPreference("vibrate", vibratePref.checked));
+    }
+
+    const logoutForm = document.getElementById("logout-form");
+    if (logoutForm) {
+        logoutForm.addEventListener("submit", () => {
+            logoutForm.elements.csrfmiddlewaretoken.value = currentCsrfToken(logoutForm);
+            try {
+                localStorage.removeItem(activeAccountKey);
+            } catch {
+                // The server can still sign out when browser storage is unavailable.
+            }
+        });
+        return;
+    }
+
     if (!counter) {
         // A server-rendered sign-in or signup page means there is no active session.
         try {
@@ -17,6 +85,7 @@
     const count = document.getElementById("sighting-count");
     const status = document.getElementById("sync-status");
     const syncButton = document.getElementById("sync-now");
+    const feedback = document.getElementById("count-feedback");
     const bark = document.getElementById("bark");
     const offlinePage = !counter.dataset.accountId;
     const undoForm = document.getElementById("undo-form");
@@ -30,7 +99,52 @@
     let barkFinished = Promise.resolve();
     let tapAnimation;
 
-    function showStatus(message) {
+    const today = document.getElementById("today");
+    const lastCount = document.getElementById("last-count");
+    const recent = new Map(JSON.parse(document.getElementById("recent-sightings")?.textContent || "[]")
+        .map(row => [row.client_id || row.pk, new Date(row.spotted_at)]));
+
+    function renderTimes() {
+        const now = new Date();
+        if (today) {
+            const day = now.toDateString();
+            today.querySelector("strong").textContent =
+                [...recent.values()].filter(date => date.toDateString() === day).length;
+            today.hidden = false;
+        }
+        const timestamp = undoTarget?.spotted_at || undoForm.dataset.spottedAt;
+        if (undoForm.hidden || !timestamp) {
+            lastCount.textContent = "";
+            return;
+        }
+        const date = new Date(timestamp);
+        const minutes = Math.floor((now - date) / 60000);
+        const when = minutes < 0 || minutes >= 60
+            ? date.toLocaleString(undefined, {
+                ...(date.toDateString() === now.toDateString() ? {} : { dateStyle: "medium" }),
+                timeStyle: "short",
+            })
+            : minutes === 0 ? "just now" : minutes === 1 ? "1 minute ago" : minutes + " minutes ago";
+        lastCount.dateTime = timestamp;
+        lastCount.title = date.toLocaleString();
+        lastCount.textContent = "Last count · " + when;
+    }
+
+    function showAdded(row) {
+        undoTarget = row;
+        undoForm.hidden = false;
+        recent.set(row.client_id, new Date(row.spotted_at));
+        if (count) count.textContent = ++displayedCount;
+        renderTimes();
+    }
+
+    renderTimes();
+    setInterval(renderTimes, 30000);
+    document.addEventListener("visibilitychange", renderTimes);
+    window.addEventListener("pageshow", renderTimes);
+
+    function showStatus(message, state = "attention") {
+        status.dataset.state = state;
         status.textContent = message;
         status.hidden = !message;
     }
@@ -39,19 +153,17 @@
         return accountId !== null && localStorage.getItem(activeAccountKey) === accountId;
     }
 
-    function currentCsrfToken(targetForm) {
-        // A tab can outlive a login that rotated the shared CSRF cookie.
-        const cookie = document.cookie.split("; ").find(value => value.startsWith("csrftoken="));
-        return cookie?.slice("csrftoken=".length) || targetForm.elements.csrfmiddlewaretoken.value;
-    }
-
     function pendingSightings() {
         return useQueue(db, "readonly", store => store.index("account").getAll(Number(accountId)));
     }
 
     function showPending(total, message = "") {
-        const pending = total ? `${total} ${total === 1 ? "sighting" : "sightings"} pending sync.` : "";
-        showStatus([pending, message].filter(Boolean).join(" "));
+        const offline = offlinePage || !navigator.onLine;
+        const pending = total ? `${total} ${total === 1 ? "change" : "changes"} saved on this phone.` : "";
+        if (message) showStatus([pending, message].filter(Boolean).join(" "));
+        else if (total) showStatus(pending + (offline ? " Waiting for internet." : " Waiting to upload."));
+        else if (offline) showStatus("Offline · saved on this phone");
+        else showStatus("Synced", "synced");
         syncButton.hidden = !offlinePage && !total && !message;
     }
 
@@ -88,6 +200,7 @@
             while (hasActiveAccount()) {
                 const pending = await pendingSightings();
                 if (!pending.length) break;
+                showStatus("Syncing…", "working");
                 pending.sort((a, b) => a.spotted_at.localeCompare(b.spotted_at));
 
                 for (const sighting of pending) {
@@ -102,7 +215,7 @@
                         break;
                     }
                     if (!response.ok || (await response.json()).client_id !== (sighting.target || sighting.client_id)) {
-                        message = "Sync failed. Tap Sync now to retry.";
+                        message = "Sync failed. Tap Sync account to retry.";
                         break;
                     }
 
@@ -112,7 +225,7 @@
                 if (message) break;
             }
         } catch {
-            message = "Couldn’t reach Puppy Counter. Tap Sync now to retry.";
+            message = "Couldn’t reach Puppy Counter. Tap Sync account to retry.";
         } finally {
             syncProblem = message;
             syncing = false;
@@ -150,7 +263,10 @@
         if (!hasActiveAccount()) return;
         savesInProgress += 1;
         animateTap();
-        barkFinished = playBark();
+        if (sound) barkFinished = playBark();
+        if (vibrate && canVibrate) {
+            try { navigator.vibrate(35); } catch { /* Optional tap feedback. */ }
+        }
 
         const sighting = {
             account_id: Number(accountId),
@@ -169,14 +285,8 @@
 
         if (!hasActiveAccount()) return;
 
-        undoTarget = sighting;
-        undoForm.hidden = false;
-
-        // The local transaction committed, so this tap can now count on screen.
-        if (count) {
-            displayedCount += 1;
-            count.textContent = displayedCount;
-        }
+        feedback.textContent = "Sighting added";
+        showAdded(sighting);
 
         if (offlinePage || !navigator.onLine || syncProblem) {
             try {
@@ -195,13 +305,11 @@
         accountId = counter.dataset.accountId || localStorage.getItem(activeAccountKey);
         if (!offlinePage) localStorage.setItem(activeAccountKey, accountId);
 
-        document.getElementById("logout-form")?.addEventListener("submit", event => {
-            const logoutForm = event.currentTarget;
-            logoutForm.elements.csrfmiddlewaretoken.value = currentCsrfToken(logoutForm);
-            localStorage.removeItem(activeAccountKey);
-        });
         syncButton.addEventListener("click", trySync);
         window.addEventListener("online", trySync);
+        window.addEventListener("offline", async () => {
+            if (db && hasActiveAccount()) showPending((await pendingSightings()).length);
+        });
         window.addEventListener("storage", event => {
             if (event.key === activeAccountKey && !hasActiveAccount()) {
                 logButton.disabled = true;
@@ -225,6 +333,19 @@
         if (!undoTarget && cancelled.has(savedId)) undoForm.hidden = true;
         if (undoTarget) undoForm.hidden = false;
 
+        // A server save may have succeeded before its queue acknowledgement.
+        for (const row of pending) {
+            if (!row.operation && !cancelled.has(row.client_id) && !recent.has(row.client_id)) {
+                recent.set(row.client_id, new Date(row.spotted_at));
+                displayedCount++;
+            }
+        }
+        for (const id of cancelled) {
+            if (recent.delete(id) || id === savedId) displayedCount--;
+        }
+        if (count) count.textContent = displayedCount;
+        renderTimes();
+
         undoForm.addEventListener("submit", async event => {
             if (!hasActiveAccount()) {
                 event.preventDefault();
@@ -243,8 +364,11 @@
                 }));
                 if (undoTarget === target) undoTarget = null;
                 if (count) count.textContent = Math.max(0, --displayedCount);
+                recent.delete(target.client_id);
+                renderTimes();
+                feedback.textContent = "Count undone";
                 if (!offlinePage && navigator.onLine) trySync();
-                else showStatus("Count undone. It will sync when you’re online.");
+                else showPending((await pendingSightings()).length);
             } catch {
                 undoForm.hidden = false;
                 showStatus("Couldn’t save the undo. Try again.");
@@ -266,11 +390,8 @@
                 if (event.data?.type !== "walk-sighting" || event.data.account !== accountId ||
                     !hasActiveAccount()) return;
                 if (event.data.saved && count) {
-                    count.textContent = ++displayedCount;
-                    if (event.data.sighting) {
-                        undoTarget = event.data.sighting;
-                        undoForm.hidden = false;
-                    }
+                    if (event.data.sighting) showAdded(event.data.sighting);
+                    else count.textContent = ++displayedCount;
                 }
                 if (event.data.synced) {
                     needsRefresh = true;
@@ -280,6 +401,10 @@
                 }
             });
         }
+        setupStick({ accountId, db, hasActiveAccount, afterImport: () => {
+            if (!offlinePage && navigator.onLine) trySync();
+            else pendingSightings().then(rows => showPending(rows.length));
+        } });
         form.addEventListener("submit", recordSighting);
         logButton.disabled = false;
         if (!offlinePage && navigator.onLine && pending.length) {

@@ -1,0 +1,49 @@
+{% extends "counter/mobile.html" %}
+{% block title %}My badges · Puppy Counter{% endblock %}
+{% block heading %}My badges{% endblock %}
+{% block header_action %}
+    <strong class="badge-tally">{{ earned_badges|length }} of {{ badges|length }} earned</strong>
+{% endblock %}
+{% block content %}
+    <main class="badge-collection">
+        <section class="badge-feature">
+            {% if featured %}
+                <span class="medal" aria-hidden="true">{{ featured.icon }}</span>
+                <span class="badge-kicker">Current badge</span>
+                <h2>{{ featured.name }}</h2>
+            {% else %}
+                <span class="medal locked" aria-hidden="true">{{ next_badge.icon }}</span>
+                <h2>Your first badge awaits</h2>
+            {% endif %}
+            <p>{{ count }} sighting{{ count|pluralize }}</p>
+            {% include "counter/badge-progress.html" %}
+        </section>
+
+        <h2 class="collection-title">All badges</h2>
+        <ol class="badge-list" role="list">
+            {% for badge in badges %}
+                <li class="{% if badge.remaining %}locked{% elif badge == featured %}current{% endif %}">
+                    <span class="medal" aria-hidden="true">{{ badge.icon }}</span>
+                    <div>
+                        <strong>{{ badge.name }}</strong>
+                        <span>{{ badge.threshold }} sighting{{ badge.threshold|pluralize }}{% if badge.remaining %} · {{ badge.remaining }} to go{% endif %}</span>
+                    </div>
+                    {% if badge.remaining %}
+                        <span class="visually-hidden">Locked</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="5" y="10" width="14" height="11" rx="3"/>
+                            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
+                        </svg>
+                    {% elif badge == featured %}
+                        <span class="current-label">Current</span>
+                    {% else %}
+                        <span class="visually-hidden">Earned</span>
+                        <svg class="earned-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/>
+                        </svg>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    </main>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% load l10n %}
+{% if next_badge %}
+    <progress class="badge-progress" max="{{ next_badge.threshold|unlocalize }}" value="{{ count|unlocalize }}"
+              aria-label="Progress to {{ next_badge.name }}"
+              aria-valuetext="{{ count }} of {{ next_badge.threshold }} sightings"></progress>
+    <span class="badge-goal">{{ next_badge.remaining }} more sighting{{ next_badge.remaining|pluralize }} to <strong>{{ next_badge.name }}</strong></span>
+{% else %}
+    <span class="badge-goal">All {{ badges|length }} badges earned!</span>
+{% endif %}

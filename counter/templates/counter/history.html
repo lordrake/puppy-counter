@@ -1,10 +1,13 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Puppy History</title>
-    <link rel="stylesheet" href="{% static 'counter/style.css' %}">
+{% extends "counter/mobile.html" %}
+{% load static l10n tz %}
+{% block title %}Puppy History{% endblock %}
+{% block heading %}History{% endblock %}
+{% block header_action %}
+    {% if month != current_month %}
+        <a class="month-reset" href="{% querystring month=None tz=zone %}">This month</a>
+    {% endif %}
+{% endblock %}
+{% block head %}
     <script>
         const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const historyUrl = new URL(window.location.href);
@@ -13,11 +16,9 @@
             window.location.replace(historyUrl);
         }
     </script>
-</head>
-<body class="history-page">
-    <main class="counter-card history-card">
-        <h1>🐾 My Sighting History</h1>
-
+{% endblock %}
+{% block content %}
+    <main class="history-card">
         <nav class="calendar-nav" aria-label="Calendar navigation">
             {% if previous_month %}
                 <a class="calendar-arrow" href="{% querystring month=previous_month tz=zone %}" aria-label="Previous month">‹</a>
@@ -27,6 +28,12 @@
                 <a class="calendar-arrow" href="{% querystring month=next_month tz=zone %}" aria-label="Next month">›</a>
             {% endif %}
         </nav>
+
+        <dl class="month-stats">
+            <div><dt>Sightings</dt><dd>{{ month_total }}</dd></div>
+            <div><dt>Active days</dt><dd>{{ active_days }}</dd></div>
+            <div><dt>Most in a day</dt><dd>{{ daily_peak }}</dd></div>
+        </dl>
 
         <table class="sighting-calendar" aria-labelledby="calendar-month">
             <thead>
@@ -45,12 +52,13 @@
                     <tr>
                         {% for day in week %}
                             {% if day %}
-                                <td{% if day.count %} class="has-sightings"{% endif %}>
-                                    <a class="calendar-day" href="{% url 'sighting-day' day.date|date:'Y-m-d' %}?tz={{ zone|urlencode }}" aria-label="{{ day.date|date:'F j' }}, {{ day.count }} sighting{{ day.count|pluralize }}">
-                                    <time datetime="{{ day.date|date:'Y-m-d' }}"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</time>
-                                    {% if day.count %}
-                                        <span class="calendar-count"><span aria-hidden="true">🐶</span> {{ day.count }}<span class="visually-hidden"> sighting{{ day.count|pluralize }}</span></span>
-                                    {% endif %}
+                                <td>
+                                    <a class="calendar-day{% if day.count %} has-sightings{% endif %}"
+                                       {% if day.is_today %}aria-current="date"{% endif %}
+                                       href="{% url 'sighting-day' day.date|date:'Y-m-d' %}?tz={{ zone|urlencode }}"
+                                       aria-label="{{ day.date|date:'F j' }}, {{ day.count }} sighting{{ day.count|pluralize }}">
+                                        <time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date.day }}</time>
+                                        {% if day.count %}<span class="calendar-count">{{ day.count }}</span>{% endif %}
                                     </a>
                                 </td>
                             {% else %}
@@ -61,13 +69,21 @@
                 {% endfor %}
             </tbody>
         </table>
-        {% if not has_sightings %}
+        {% if sighting_days %}
+            <p class="calendar-help">Tap a day to add or edit sightings.</p>
+            <section class="sighting-days">
+                <h2><span aria-hidden="true">🐶</span> Days with sightings</h2>
+                {% for date, total in sighting_days %}
+                    <a href="{% url 'sighting-day' date|date:'Y-m-d' %}?tz={{ zone|urlencode }}">
+                        {{ date|date:"D, j M" }}
+                        <span>{{ total }} sighting{{ total|pluralize }}</span>
+                        <span aria-hidden="true">›</span>
+                    </a>
+                {% endfor %}
+            </section>
+        {% else %}
             <p class="calendar-empty">No sightings this month.</p>
+            <p class="calendar-help">Tap a day to add a sighting.</p>
         {% endif %}
-
-        <a class="back-link" href="{% url 'index' %}">
-            ← Back to counter
-        </a>
     </main>
-</body>
-</html>
+{% endblock %}

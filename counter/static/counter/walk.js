@@ -35,7 +35,7 @@ async function setupWalk() {
     const account = document.querySelector("[data-sighting-counter]").dataset.accountId;
     const button = document.getElementById("walk-toggle");
     const status = document.getElementById("walk-status");
-    const logout = document.getElementById("logout-form");
+    const form = document.getElementById("puppy-form");
     let active;
 
     async function refresh() {
@@ -67,7 +67,7 @@ async function setupWalk() {
                 }
                 await showWalk(registration, {
                     id: crypto.randomUUID(), account, taps: 0,
-                    csrf: logout.elements.csrfmiddlewaretoken.value,
+                    csrf: form.elements.csrfmiddlewaretoken.value,
                 });
             }
             await refresh();
@@ -77,7 +77,6 @@ async function setupWalk() {
             button.disabled = Notification.permission === "denied";
         }
     });
-    logout.addEventListener("submit", () => active?.close());
     window.addEventListener("pageshow", refresh);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh();

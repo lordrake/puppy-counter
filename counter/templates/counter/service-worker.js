@@ -1,13 +1,14 @@
 {% load static %}
-importScripts("{% static 'counter/queue.js' %}?v=8");
-importScripts("{% static 'counter/walk.js' %}?v=8");
-const CACHE = "puppy-v8";
+importScripts("{% static 'counter/queue.js' %}?v=10");
+importScripts("{% static 'counter/walk.js' %}?v=14");
+const CACHE = "puppy-v17";
 const OFFLINE_URL = "{% url 'offline' %}";
 const ASSETS = [
-    "{% static 'counter/style.css' %}",
-    "{% static 'counter/queue.js' %}?v=8",
-    "{% static 'counter/walk.js' %}?v=8",
-    "{% static 'counter/sightings.js' %}?v=8",
+    "{% static 'counter/stick.js' %}?v=10",
+    "{% static 'counter/style.css' %}?v=17",
+    "{% static 'counter/queue.js' %}?v=10",
+    "{% static 'counter/walk.js' %}?v=14",
+    "{% static 'counter/sightings.js' %}?v=14",
     "{% static 'counter/bark.mp3' %}",
 ].map(url => new URL(url, self.location.origin).href);
 

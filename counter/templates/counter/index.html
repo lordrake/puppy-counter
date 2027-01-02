@@ -1,32 +1,44 @@
-{% load l10n static %}
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Puppy Counter</title>
-    <link rel="stylesheet" href="{% static 'counter/style.css' %}">
-    <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
-</head>
-<body class="counter-page">
-    <main class="counter-card puppy-card" data-sighting-counter
+{% extends "counter/mobile.html" %}
+{% load static l10n tz %}
+{% block title %}Puppy Counter{% endblock %}
+{% block heading %}Puppy Counter{% endblock %}
+{% block content %}
+    <main class="puppy-card" data-sighting-counter
           data-account-id="{{ user.pk|unlocalize }}" data-sync-url="{% url 'sync-sighting' %}"
           data-home-url="{% url 'index' %}">
-        <h1>🐶 Puppy Counter</h1>
-        <p class="account-name">Signed in as <strong>{{ user.get_username }}</strong></p>
+        <div class="counter-total">
+            <p class="count" id="sighting-count" data-count="{{ count|unlocalize }}" aria-live="polite">{{ count }}</p>
+            <p>Puppies spotted</p>
+        </div>
 
-        <p>Puppies spotted</p>
-        <p class="count" id="sighting-count" data-count="{{ count|unlocalize }}" aria-live="polite">{{ count }}</p>
-
+        <div class="count-tools">
+            {{ recent_sightings|json_script:"recent-sightings" }}
+            <span id="today" hidden>Today <strong></strong></span>
+            <button type="button" id="sound-toggle" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 9h4l5-4v14l-5-4H3z"/>
+                    <path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
+                    <path class="mute" d="m16 10 5 5m0-5-5 5"/>
+                </svg>
+                <span>Sound</span>
+            </button>
+        </div>
         <form method="post" id="puppy-form">
             {% csrf_token %}
-            <button type="submit">I saw a puppy! 🐾</button>
+            <button type="submit">{% include "counter/paw.html" %} I saw a puppy!</button>
         </form>
-        <form id="undo-form" data-client-id="{{ last_sighting.client_id|default:'' }}" data-spotted-at="{{ last_sighting.spotted_at|date:'c' }}" method="post" action="{% url 'index' %}"{% if not last_sighting %} hidden{% endif %}>
-            {% csrf_token %}
-            <input type="hidden" name="undo_id" value="{{ last_sighting.pk }}">
-            <button type="submit" class="sign-out">Undo last count</button>
-        </form>
+        <div class="count-feedback">
+            <div class="feedback-copy">
+                <time id="last-count"></time>
+                <p id="count-feedback" role="status"></p>
+                {% include "counter/counter-sync.html" %}
+            </div>
+            <form id="undo-form" data-client-id="{{ last_sighting.client_id|default:'' }}" data-spotted-at="{{ last_sighting.spotted_at|date:'c' }}" method="post" action="{% url 'index' %}"{% if not last_sighting %} hidden{% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="undo_id" value="{{ last_sighting.pk }}">
+                <button type="submit" class="sign-out">Undo last count</button>
+            </form>
+        </div>
         <audio id="bark" preload="auto">
             <source src="{% static 'counter/bark.mp3' %}" type="audio/mpeg">
         </audio>
@@ -36,50 +48,29 @@
             <p id="walk-status" role="status"></p>
         </section>
 
-        <details class="badges">
-            <summary>
-                <span class="badge-title">{{ earned_badges|last|default:"Your first badge awaits" }}</span>
-                <span>{% if next_badge %}{{ next_badge.remaining }} more sighting{{ next_badge.remaining|pluralize }} to {{ next_badge.label }}{% else %}All {{ badges|length }} badges earned!{% endif %}</span>
-                <span class="badge-action"><span class="when-closed">View all {{ badges|length }} badges ▾</span><span class="when-open">Hide badges ▴</span> · {{ earned_badges|length }} earned</span>
-            </summary>
-            <ul role="list">
-                {% for badge in badges %}
-                    <li{% if badge.remaining %} class="locked"{% endif %}>
-                        <strong>{{ badge.label }}</strong>
-                        {% if badge.remaining %}
-                            <span>Locked · {{ badge.threshold }} sighting{{ badge.threshold|pluralize }} · {{ badge.remaining }} to go</span>
-                        {% else %}
-                            <span>✓ {% if badge.label == earned_badges|last %}Current{% else %}Earned{% endif %} · {{ badge.threshold }} sighting{{ badge.threshold|pluralize }}</span>
-                        {% endif %}
-                    </li>
-                {% endfor %}
-            </ul>
-        </details>
-
-        <p>
-            <a href="{% url 'history' %}">View my history</a>
-        </p>
-        <form method="post" action="{% url 'logout' %}" id="logout-form">
-            {% csrf_token %}
-            <button class="sign-out" type="submit">Sign out</button>
-        </form>
+        <a class="badge-preview" href="{% url 'badges' %}">
+            <span class="badge-heading">
+                <strong>{{ current_badge|default:"Your first badge awaits" }}</strong>
+                <span>Badges <span aria-hidden="true">→</span></span>
+            </span>
+            {% include "counter/badge-progress.html" %}
+        </a>
 
         {% if unlocked_badge %}
             <p class="badge-unlock" role="status">{{ unlocked_badge }} unlocked!</p>
             <div class="confetti" id="milestone-confetti" aria-hidden="true"></div>
             <script src="{% static 'counter/confetti.js' %}" defer></script>
         {% endif %}
-        <p id="sync-status" role="status" hidden></p>
-        <button class="sign-out" id="sync-now" type="button" hidden>Sync now</button>
     </main>
-
-    <script src="{% static 'counter/queue.js' %}?v=8" defer></script>
-    <script src="{% static 'counter/sightings.js' %}?v=8" defer></script>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'counter/queue.js' %}?v=10" defer></script>
+    <script src="{% static 'counter/stick.js' %}?v=10" defer></script>
+    <script src="{% static 'counter/sightings.js' %}?v=14" defer></script>
     <script>
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("{% url 'service-worker' %}");
         }
     </script>
-    <script src="{% static 'counter/walk.js' %}?v=8" defer></script>
-</body>
-</html>
+    <script src="{% static 'counter/walk.js' %}?v=14" defer></script>
+{% endblock %}

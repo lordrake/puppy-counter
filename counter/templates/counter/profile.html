@@ -1,0 +1,22 @@
+{% extends "counter/mobile.html" %}
+{% load static l10n tz %}
+{% block title %}Account · Puppy Counter{% endblock %}
+{% block heading %}Account{% endblock %}
+{% block content %}
+    <main class="puppy-card profile-card">
+        <p>Signed in as <span class="profile-name">{{ user.get_username }}</span></p>
+        <section class="preferences" hidden>
+            <h2>Counting on this device</h2>
+            <label>Bark sound <input type="checkbox" id="sound-pref" checked></label>
+            <label>Vibrate on tap <input type="checkbox" id="vibrate-pref"></label>
+            <small id="vibration-note" hidden>Vibration is unavailable in this browser.</small>
+        </section>
+        <form method="post" action="{% url 'logout' %}" id="logout-form">
+            {% csrf_token %}
+            <button type="submit" class="sign-out">Sign out</button>
+        </form>
+    </main>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'counter/sightings.js' %}?v=14" defer></script>
+{% endblock %}

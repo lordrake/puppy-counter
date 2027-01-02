@@ -5,6 +5,8 @@ from . import views
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("account/", views.profile, name="profile"),
+    path("badges/", views.badges, name="badges"),
     path("history/", views.history, name="history"),
     path("history/<str:day>/", views.sighting_day, name="sighting-day"),
     path("api/sightings/", views.sync_sighting, name="sync-sighting"),

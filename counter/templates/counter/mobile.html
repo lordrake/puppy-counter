@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fff9f1">
+    <title>{% block title %}Puppy Counter{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'counter/style.css' %}?v=17">
+    <link rel="manifest" href="{% static 'counter/manifest.webmanifest' %}">
+    {% block head %}{% endblock %}
+</head>
+<body class="mobile-app">
+    {% with page=request.resolver_match.url_name %}
+    <header class="app-header">
+        <h1>{% include "counter/paw.html" %}{% block heading %}Puppy Counter{% endblock %}</h1>
+        {% block header_action %}{% endblock %}
+        {% if page == "index" %}
+            <a class="profile-link" href="{% url 'profile' %}">
+                <span class="visually-hidden">Signed in as </span>{{ user.get_username }}
+            </a>
+        {% endif %}
+    </header>
+    {% block content %}{% endblock %}
+    {% if page != "offline" %}
+    <nav class="app-nav" aria-label="Main">
+        <a href="{% url 'index' %}"{% if page == "index" %} aria-current="page"{% endif %}>
+            {% include "counter/paw.html" %}Count
+        </a>
+        <a href="{% url 'history' %}"{% if page == "history" or page == "sighting-day" %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>History
+        </a>
+        <a href="{% url 'badges' %}"{% if page == "badges" %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6.5"/><path d="m7 14-2 8 7-3 7 3-2-8M10 9l1.5 1.5L14 8"/></svg>Badges
+        </a>
+        <a href="{% url 'profile' %}"{% if page == "profile" %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0Z"/></svg>Account
+        </a>
+    </nav>
+    {% endif %}
+    {% endwith %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>

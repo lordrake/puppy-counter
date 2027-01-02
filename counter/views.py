@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
@@ -31,6 +32,25 @@ MILESTONES = {
     500: "🌈 Puppy Legend",
     1000: "🏆 Puppy Master",
 }
+
+
+def badge_progress(count):
+    badges = [
+        {
+            "label": label, "icon": label.split(" ", 1)[0], "name": label.split(" ", 1)[1],
+            "threshold": threshold, "remaining": max(0, threshold - count),
+        }
+        for threshold, label in MILESTONES.items()
+    ]
+    earned = [badge["label"] for badge in badges if not badge["remaining"]]
+    return {
+        "count": count,
+        "badges": badges,
+        "featured": badges[len(earned) - 1] if earned else None,
+        "earned_badges": earned,
+        "current_badge": earned[-1] if earned else None,
+        "next_badge": next((badge for badge in badges if badge["remaining"]), None),
+    }
 
 
 @never_cache
@@ -68,11 +88,6 @@ def index(request):
         return redirect("index")
 
     count = sightings.count()
-    earned_badges = [label for threshold, label in MILESTONES.items() if threshold <= count]
-    badges = [
-        {"label": label, "threshold": threshold, "remaining": max(0, threshold - count)}
-        for threshold, label in MILESTONES.items()
-    ]
     unlocked_badge = None
     if request.method == "GET":
         unlocked_threshold = request.session.pop("unlocked_badge_threshold", None)
@@ -80,13 +95,28 @@ def index(request):
             unlocked_badge = MILESTONES[unlocked_threshold]
 
     return render(request, "counter/index.html", {
-        "count": count,
-        "earned_badges": earned_badges,
-        "badges": badges,
+        **badge_progress(count),
+        # The browser determines local midnight, including after a DST change.
+        "recent_sightings": list(sightings.filter(
+            spotted_at__gte=timezone.now() - timedelta(days=2)
+        ).values("pk", "client_id", "spotted_at")),
         "last_sighting": sightings.order_by("-pk").first(),
-        "next_badge": next((badge for badge in badges if badge["remaining"]), None),
         "unlocked_badge": unlocked_badge,
     })
+
+
+@never_cache
+@login_required
+@require_safe
+def profile(request):
+    return render(request, "counter/profile.html")
+
+
+@never_cache
+@login_required
+@require_safe
+def badges(request):
+    return render(request, "counter/badges.html", badge_progress(request.user.sightings.count()))
 
 
 @never_cache
@@ -186,10 +216,12 @@ def sighting_day(request, day):
                 client_id = UUID(request.POST.get("add_id", ""))
             except ValueError:
                 return HttpResponseBadRequest("Invalid sighting identifier.")
-            PuppySighting.all_records.get_or_create(
+            _, created = PuppySighting.all_records.get_or_create(
                 owner=request.user, client_id=client_id,
                 defaults={"spotted_at": datetime.combine(day, time(12), tzinfo=zone)},
             )
+            if created:
+                messages.success(request, "Sighting added at noon.")
         elif action in ("move", "remove"):
             row_id = request.POST.get("id", "")
             if not row_id.isascii() or not row_id.isdigit() or len(row_id) > 18:
@@ -197,15 +229,21 @@ def sighting_day(request, day):
             row = get_object_or_404(rows, pk=row_id)
             current = rows.filter(pk=row.pk, spotted_at=row.spotted_at)
             if action == "remove":
-                current.update(removed=True)
+                changed = current.update(removed=True)
             else:
                 try:
                     day = calendar_date(request.POST.get("destination", ""))
                 except ValueError:
                     return HttpResponseBadRequest("Choose a valid destination date.")
                 local = row.spotted_at.astimezone(zone)
-                current.update(original_spotted_at=row.original_spotted_at or row.spotted_at,
-                               spotted_at=datetime.combine(day, local.timetz()))
+                changed = current.update(
+                    original_spotted_at=row.original_spotted_at or row.spotted_at,
+                    spotted_at=datetime.combine(day, local.timetz()),
+                )
+            if changed:
+                messages.success(request, "Sighting removed." if action == "remove" else "Sighting moved.")
+            else:
+                messages.warning(request, "This sighting changed elsewhere. Check the calendar.")
         else:
             return HttpResponseBadRequest("Unknown calendar action.")
         return redirect(reverse("sighting-day", args=[day.isoformat()], query={"tz": zone.key}))
@@ -258,7 +296,11 @@ def history(request):
         "next_month": next_month.isoformat()[:7] if next_month.year <= 9998 else None,
         "zone": zone.key,
         "weeks": weeks,
-        "has_sightings": bool(daily_counts),
+        "current_month": today.replace(day=1),
+        "month_total": sum(daily_counts.values()),
+        "active_days": len(daily_counts),
+        "daily_peak": max(daily_counts.values(), default=0),
+        "sighting_days": sorted(daily_counts.items(), reverse=True),
     })
 
 
